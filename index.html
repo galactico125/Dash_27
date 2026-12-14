@@ -3157,8 +3157,8 @@ details.pday.done > summary { opacity: 0.6; }
     'x2',
     'season',
   ];
-  const DEFAULT_START = '2026-12-07'; // Friday, Day 1 (orientation Fri to Sun, week 1 starts Mon 16 Nov)
-  const OLD_STARTS = ['2026-10-12', '2026-10-15', '2026-10-19', '2026-11-01', '2026-11-02', '2026-11-08', '2026-11-09']; // start dates saved by older versions
+  const DEFAULT_START = '2026-12-15'; // Tuesday 15 Dec 2026, Day 1 of the season
+  const OLD_STARTS = ['2026-10-12', '2026-10-15', '2026-10-19', '2026-11-01', '2026-11-02', '2026-11-08', '2026-11-09', '2026-12-07']; // start dates saved by older versions
   const DEFAULT_CAT = '2027-11-28'; // last Sunday of November 2027 (assumed, editable in Data)
   const POINTS_PER_LEVEL = 500;
   const MAX_DAY_POINTS = 70;
@@ -3442,7 +3442,8 @@ details.pday.done > summary { opacity: 0.6; }
       seeded = true;
     }
     normalizeNew();
-    if (seeded) await saveAll();
+    if (seeded || seStartMoved) await saveAll();
+    seStartMoved = false;
   }
   function migrateMeta() {
     if (state.meta && OLD_STARTS.indexOf(state.meta.startDate) >= 0) {
@@ -8342,7 +8343,7 @@ details.pday.done > summary { opacity: 0.6; }
     return c;
   }
   // Fitness and hobby items shown on every planner card. Items with auto() tick themselves from the logs; optional ones do not count.
-  const P10_TRAIN = { 1: 'UA', 2: 'LA', 4: 'UB', 5: 'LB' };
+  const P10_TRAIN = { 1: 'UA', 2: 'LA', 4: 'UB', 6: 'LB' }; // Uplift days: Push Mon, Pull Tue, Legs Thu, Core + Cardio Sat
   function p10Course(date) {
     const idx = daysBetween(p1Anchor(), date),
       q = Math.floor(idx / 91) + 1;
@@ -8395,7 +8396,7 @@ details.pday.done > summary { opacity: 0.6; }
           t: 'Workout: ' + FIT_NAME[ty] + (FIT_FOCUS[ty] ? ' (' + FIT_FOCUS[ty].toLowerCase() + ')' : '') + '. Short first week: 2 sessions, Friday and Saturday',
           auto: did,
         });
-      } else if (dw === 3 || dw === 6)
+      } else if (dw === 3 || dw === 5)
         out.push({
           k: 'f',
           m: '20–30 min',
@@ -12504,104 +12505,68 @@ details.pday.done > summary { opacity: 0.6; }
   // =====================================================================
   // FITNESS: year-long training plan, 4 sessions a week
   // =====================================================================
-  const FIT_START = '2026-12-07', // Monday of week 1 (the week grid)
-    FIT_DAY1 = '2026-12-07', // the plan starts on Friday: week 1 is a short Fri-Sun week with 2 sessions
-    FIT_WEEKS = 51, // 7 Dec 2026 to CAT day, 28 Nov 2027
+  const FIT_START = '2026-12-14', // Monday of week 1 (the week grid)
+    FIT_DAY1 = '2026-12-15', // the plan starts on Tuesday 15 Dec: week 1 is a short week with 2 sessions
+    FIT_WEEKS = 50, // 14 Dec 2026 to CAT day, 28 Nov 2027
     FIT_END = addDays(FIT_START, FIT_WEEKS * 7 - 1);
   const FIT_ORDER = ['UA', 'LA', 'UB', 'LB'];
-  const FIT_NAME = { UA: 'Upper A', LA: 'Lower A', UB: 'Upper B', LB: 'Lower B', X: 'Session' };
+  // Your Uplift plan (Push / Pull / Legs / Core + Cardio). The keys stay UA, LA, UB, LB so saved workouts keep working.
+  const FIT_NAME = { UA: 'Push', LA: 'Pull', UB: 'Legs', LB: 'Core + Cardio', X: 'Session' };
   const FIT_FOCUS = {
-    UA: 'Chest, back, shoulders and arms',
-    LA: 'Quads, hamstrings, calves and core',
-    UB: 'Back, shoulders and arms',
-    LB: 'Glutes, hamstrings, calves and core',
+    UA: 'Chest, shoulders and triceps',
+    LA: 'Back, rear delts and biceps',
+    UB: 'Quads, hamstrings, glutes and calves',
+    LB: 'Core, then a 30-minute incline walk (log the walk in Cardio)',
   };
   function fxE(n, s, lo, hi, rest, main, u) {
     return { n: n, s: s, lo: lo, hi: hi, rest: rest, main: !!main, u: u || '' };
   }
-  const PROG = {
-    P1: {
-      UA: [
-        fxE('Chest press machine', 4, 6, 10, '2 min', 1),
-        fxE('Seated row machine', 4, 8, 12, '90 s', 1),
-        fxE('Incline DB press', 3, 8, 12, '90 s'),
-        fxE('Lat pulldown (neutral or close grip)', 3, 10, 12, '90 s'),
-        fxE('DB lateral raise', 3, 12, 20, '60 s'),
-        fxE('Triceps pushdown', 3, 10, 15, '60 s'),
-        fxE('DB curl', 3, 10, 15, '60 s'),
-        fxE('Face pull or rear-delt machine', 2, 15, 15, '45 s'),
-      ],
-      LA: [
-        fxE('Leg press', 4, 8, 12, '2 min', 1),
-        fxE('DB Romanian deadlift', 3, 8, 12, '2 min', 1),
-        fxE('Leg extension', 3, 12, 15, '75 s'),
-        fxE('Seated leg curl', 3, 10, 15, '75 s'),
-        fxE('Calf raise machine', 4, 10, 15, '60 s'),
-        fxE('Cable crunch or hanging knee raise', 3, 10, 15, '45 s'),
-      ],
-      UB: [
-        fxE('Lat pulldown (wide grip)', 4, 8, 12, '90 s', 1),
-        fxE('DB shoulder press', 3, 8, 12, '90 s', 1),
-        fxE('Cable or machine row', 3, 8, 12, '90 s'),
-        fxE('Pec deck or machine fly', 3, 12, 15, '60 s'),
-        fxE('Rear-delt fly (light)', 3, 12, 20, '60 s'),
-        fxE('Hammer curl', 3, 10, 15, '60 s'),
-        fxE('Overhead DB triceps extension', 3, 10, 15, '60 s'),
-      ],
-      LB: [
-        fxE('Hack squat or leg press (feet high)', 4, 8, 12, '2 min', 1),
-        fxE('DB hip thrust or glute machine', 3, 8, 12, '90 s', 1),
-        fxE('DB walking lunge or split squat (per leg)', 3, 8, 12, '90 s'),
-        fxE('Seated leg curl', 4, 10, 15, '75 s'),
-        fxE('Hip abduction machine', 3, 12, 20, '60 s'),
-        fxE('Calf raise', 4, 12, 20, '60 s'),
-        fxE('Plank', 3, 30, 45, '45 s', 0, 's'),
-      ],
-    },
-    P2: {
-      UA: [
-        fxE('Incline DB press', 4, 6, 10, '2 min', 1),
-        fxE('Seated row machine (or chest-supported DB row)', 4, 6, 10, '2 min', 1),
-        fxE('Chest press machine', 3, 8, 12, '90 s'),
-        fxE('Lat pulldown (neutral grip)', 3, 8, 12, '90 s'),
-        fxE('Cable or DB lateral raise', 4, 12, 20, '60 s'),
-        fxE('Triceps pushdown', 3, 10, 15, '60 s'),
-        fxE('Incline DB curl', 3, 10, 15, '60 s'),
-        fxE('Face pull or rear-delt machine', 2, 15, 20, '45 s'),
-      ],
-      LA: [
-        fxE('Hack squat', 4, 6, 10, '2.5 min', 1),
-        fxE('DB Romanian deadlift', 4, 6, 10, '2 min', 1),
-        fxE('Leg press (feet low and narrow)', 3, 10, 15, '90 s'),
-        fxE('Leg extension', 3, 12, 15, '75 s'),
-        fxE('Seated leg curl', 3, 10, 15, '75 s'),
-        fxE('Standing calf raise', 4, 8, 12, '60 s'),
-        fxE('Cable crunch', 3, 10, 15, '45 s'),
-      ],
-      UB: [
-        fxE('Assisted pull-up or wide lat pulldown', 4, 6, 10, '2 min', 1),
-        fxE('Seated DB shoulder press', 4, 6, 10, '2 min', 1),
-        fxE('Single-arm DB row (per side)', 3, 8, 12, '90 s'),
-        fxE('Pec deck or machine fly', 3, 12, 15, '60 s'),
-        fxE('Rear-delt fly (light)', 3, 15, 20, '60 s'),
-        fxE('Hammer curl', 3, 8, 12, '60 s'),
-        fxE('Overhead DB triceps extension', 3, 10, 15, '60 s'),
-      ],
-      LB: [
-        fxE('Leg press (feet high)', 4, 8, 12, '2 min', 1),
-        fxE('DB hip thrust or glute machine', 4, 6, 10, '2 min', 1),
-        fxE('Bulgarian split squat (per leg)', 3, 8, 12, '90 s'),
-        fxE('Seated leg curl', 4, 10, 15, '75 s'),
-        fxE('Hip abduction machine', 3, 15, 20, '60 s'),
-        fxE('Seated calf raise', 4, 12, 20, '60 s'),
-        fxE('Plank', 3, 45, 60, '45 s', 0, 's'),
-      ],
-    },
+  // Uplift's "Push / Pull / Legs / Core + Cardio" plan, set for set. Rest: 90–120 s on compounds,
+  // 60–75 s on isolation, 45–60 s on core day. From week 3, push the first lift of each day heavier.
+  const UPLIFT_PLAN = {
+    UA: [
+      fxE('Incline DB press', 4, 8, 10, '90–120 s', 1),
+      fxE('Chest press machine', 3, 10, 12, '90–120 s'),
+      fxE('DB shoulder press', 3, 8, 10, '90–120 s'),
+      fxE('DB lateral raise', 3, 12, 15, '60–75 s'),
+      fxE('Pec deck', 3, 12, 12, '60–75 s'),
+      fxE('Cable triceps pushdown', 3, 10, 12, '60–75 s'),
+      fxE('Overhead DB triceps extension', 2, 10, 12, '60–75 s'),
+    ],
+    LA: [
+      fxE('Lat pulldown', 4, 8, 10, '90–120 s', 1),
+      fxE('Seated cable row', 3, 10, 10, '90–120 s'),
+      fxE('Chest-supported DB row', 3, 10, 12, '90–120 s'),
+      fxE('Reverse pec deck', 3, 12, 15, '60–75 s'),
+      fxE('DB curl', 3, 10, 10, '60–75 s'),
+      fxE('Hammer curl', 2, 10, 12, '60–75 s'),
+    ],
+    UB: [
+      fxE('Leg press', 4, 8, 10, '90–120 s', 1),
+      fxE('DB Romanian deadlift', 3, 8, 10, '90–120 s'),
+      fxE('DB walking lunge (per leg)', 3, 10, 10, '90–120 s'),
+      fxE('Leg extension', 3, 12, 12, '60–75 s'),
+      fxE('Seated leg curl', 3, 10, 12, '60–75 s'),
+      fxE('Calf raise machine', 4, 12, 15, '60–75 s'),
+    ],
+    LB: [
+      fxE('Crunch', 3, 15, 20, '45–60 s'),
+      fxE('Weighted crunch', 3, 12, 15, '45–60 s'),
+      fxE('Bicycle crunch', 3, 20, 20, '45–60 s'),
+      fxE('Reverse crunch', 3, 12, 15, '45–60 s'),
+      fxE('Lying leg raise', 3, 10, 15, '45–60 s'),
+      fxE('Flutter kicks', 3, 30, 30, '45–60 s', 0, 's'),
+      fxE('DB Russian twist', 3, 20, 20, '45–60 s'),
+      fxE('Side plank (per side)', 2, 30, 30, '45–60 s', 0, 's'),
+      fxE('Plank', 2, 45, 60, '45–60 s', 0, 's'),
+      fxE('Dead bug', 2, 10, 10, '45–60 s'),
+    ],
   };
+  const PROG = { P1: UPLIFT_PLAN, P2: UPLIFT_PLAN };
   const FIT_PROG_LABEL = {
-    P1: 'Program 1: foundation',
-    P2: 'Program 2: strength and shape',
-    P3: 'Program 3: CAT-season maintenance (about 45 min)',
+    P1: 'Uplift plan: Push / Pull / Legs / Core + Cardio',
+    P2: 'Uplift plan: keep progressing (first lift of each day heavier)',
+    P3: 'Uplift plan, CAT-season maintenance: fewer sets, about 45 min',
   };
   const FIT_BLOCKS = [
     {
@@ -12654,7 +12619,7 @@ details.pday.done > summary { opacity: 0.6; }
       rate: null,
       plan: 0.5,
       ideal: 'hold weight',
-      goal: 'Second reset. Program 2 starts this week. Decide from waist and photos whether the final cut is needed.',
+      goal: 'Second reset. Decide from waist and photos whether the final cut is needed.',
     },
     {
       from: 26,
@@ -12722,11 +12687,11 @@ details.pday.done > summary { opacity: 0.6; }
     'Learn the lifts and the machines. Start conservative.',
     'Push the weights while recovery is good.',
     'Diet break in week 13 is a good week for new best sets.',
-    'Last block of Program 1. Hold strength as weight drops.',
-    'Program 2 begins: lower reps on the main lifts.',
+    'Hold strength as weight drops.',
+    'Keep pushing the first lift of each day (Uplift heavy/light rule).',
     'Keep adding reps or weight on the main lifts.',
     'At maintenance calories now: aim for personal bests.',
-    'Program 3 begins with the mock sprint: fewer sets, same effort, about 45 minutes.',
+    'Mock sprint: the same Uplift sessions with fewer sets, about 45 minutes.',
     'Hold strength through the mock sprint.',
     'Exam week: two light sessions, then rest.',
   ];
@@ -13469,7 +13434,7 @@ details.pday.done > summary { opacity: 0.6; }
         );
       }).join('') +
       '</div>' +
-      '<p class="small muted" style="margin-top:8px;">The rotation goes by session, not day: Upper A, Lower A, Upper B, Lower B, then repeat. The default days are Mon, Tue, Thu and Fri (mornings, or straight after work before your CAT block), but any 4 days work. Avoid training the same half on two days in a row. From May 2027, keep Sundays free for mocks.</p></div>';
+      '<p class="small muted" style="margin-top:8px;">This is your Uplift plan. The rotation goes by session, not day: Push, Pull, Legs, Core + Cardio, then repeat. The default days are Mon, Tue, Thu and Sat, as in Uplift, but any 4 days work. Rest or walk between sessions, and never do legs two days in a row. From May 2027, keep Sundays free for mocks.</p></div>';
     h += fxLogger(wi) + fxSessionRef(wi) + fxRules() + fxHistory();
     return h;
   }
@@ -13695,7 +13660,7 @@ details.pday.done > summary { opacity: 0.6; }
             )
             .join('') +
           '</tbody></table></div>'
-        : '<div class="empty">No sessions yet. Your first one is Upper A.</div>') +
+        : '<div class="empty">No sessions yet. Your first one is Push.</div>') +
       '</div>'
     );
   }
@@ -13703,7 +13668,7 @@ details.pday.done > summary { opacity: 0.6; }
     const t = todayISO(),
       cw = t < FIT_START ? 0 : fitWeek(t);
     let h =
-      '<div class="panel"><h3>The year at a glance</h3><p class="small muted">From Monday 7 Dec 2026 to CAT day on 28 Nov 2027: week 1 is a gentle ramp week with 2 sessions, busy weeks and weeks with a full mock have 3, the rest have 4. Fat loss happens first, while CAT is in its lighter phases. From July 2027 you train at maintenance, so sleep and focus are protected for the mock sprint. Calorie ranges from week 13 on are worked out from your current maintenance estimate.</p>' +
+      '<div class="panel"><h3>The year at a glance</h3><p class="small muted">From Tuesday 15 Dec 2026 to CAT day on 28 Nov 2027: week 1 is a gentle ramp week with 2 sessions, busy weeks and weeks with a full mock have 3, the rest have 4. Fat loss happens first, while CAT is in its lighter phases. From July 2027 you train at maintenance, so sleep and focus are protected for the mock sprint. Calorie ranges from week 13 on are worked out from your current maintenance estimate.</p>' +
       FIT_BLOCKS.map(b => {
         const k = fxKcal(b.from),
           cur = cw >= b.from && cw <= b.to;
@@ -13775,8 +13740,7 @@ details.pday.done > summary { opacity: 0.6; }
       else if ((w - 5) % 4 === 0 && w >= 5) notes.push('Checkpoint (Mon)');
       if (x.deload) notes.push('Deload');
       if (x.block.brk) notes.push('Diet break');
-      if (w === 25) notes.push('Program 2 starts');
-      if (w === 43) notes.push('Program 3 starts');
+        if (w === 43) notes.push('Fewer sets for the mock sprint');
       if (w === FIT_WEEKS) notes.push('CAT on Sunday');
       tb +=
         '<tr' +
@@ -25056,7 +25020,9 @@ details.pday.done > summary { opacity: 0.6; }
   // the player card (Mind, Body, Soul, Career), matchweeks and the four exam bosses.
   // Missed days never pile up: the queue waits, and the pace line tells you the truth.
   // =====================================================================
-  const SEASON_START = '2026-12-07'; // Monday, Day 1 of the new season
+  const SEASON_START = '2026-12-15'; // Tuesday, Day 1 of the new season
+  const SEASON_OLD_STARTS = ['2026-12-07']; // season starts saved by older versions
+  var seStartMoved = false;
   // Dates for the 2027 cycle are estimates from earlier years' patterns. Edit them once they are announced.
   const SEASON_EXAMS = [
     { id: 'nmat', name: 'NMAT', date: '2027-11-01', note: 'Testing window about 1 Nov to 19 Dec, up to 3 attempts', est: true },
@@ -25093,6 +25059,10 @@ details.pday.done > summary { opacity: 0.6; }
     });
     if (!isObj(s.energy)) s.energy = {};
     if (!Array.isArray(s.exams) || !s.exams.length) s.exams = f.exams;
+    if (SEASON_OLD_STARTS.indexOf(s.start) >= 0) {
+      s.start = SEASON_START; // the season now starts on 15 December
+      seStartMoved = true;
+    }
   }
   function seOn() {
     return !!(typeof state !== 'undefined' && state && state.season && state.season.on);
@@ -25878,7 +25848,7 @@ details.pday.done > summary { opacity: 0.6; }
         '<p>Your plan is now a queue. You tick what you actually do, and a missed day never turns into a pile. A rival called ' +
         esc(state.season.rival) +
         ' runs the pace you need, your player card levels up from everything you log, and NMAT, CAT, SNAP and XAT wait at the end of the map.</p>' +
-        '<p><b>Start fresh on Monday 7 December?</b> Everything in this tracker is downloaded as a backup and kept as a snapshot in this browser first, then the old ticks and logs are cleared. Your sync link and theme stay.</p>' +
+        '<p><b>Start fresh on Tuesday 15 December?</b> Everything in this tracker is downloaded as a backup and kept as a snapshot in this browser first, then the old ticks and logs are cleared. Your sync link and theme stay.</p>' +
         '<p class="small"><b>Opening this on a second device?</b> Choose "Keep my current data", then turn on sync in Settings with the same link and secret word. It downloads your record from the first device.</p>' +
         '<div class="fx-btns">' +
         xBtn({ a: 'se-begin', label: 'Back up and start fresh' }) +
@@ -25964,7 +25934,7 @@ details.pday.done > summary { opacity: 0.6; }
       ui.tab = 'today';
       x2Modal('');
       render();
-      celebrate(['Season 2026–27 starts on Monday 7 December.', 'Your backup is downloaded. First up: Session 1.']);
+      celebrate(['Season 2026–27 starts on Tuesday 15 December.', 'Your backup is downloaded. First up: Session 1.']);
     },
   });
   // =====================================================================
